@@ -92,14 +92,19 @@ export function parseSnapshot(payload: unknown): DrawSnapshot {
 export function selectSnapshot(current: DrawSnapshot, saved: string | null): DrawSnapshot {
   try {
     if (!saved) return current;
-    const candidate = parseSnapshot(JSON.parse(saved));
-    if (candidate.draws.length !== current.draws.length) return current;
-    const periodDiff = Number(candidate.draws[0].period) - Number(current.draws[0].period);
-    return periodDiff > 0 || (periodDiff === 0 && Date.parse(candidate.fetchedAt) > Date.parse(current.fetchedAt))
-      ? candidate : current;
+    return selectCompatibleSnapshot(current, parseSnapshot(JSON.parse(saved)));
   } catch {
     return current;
   }
+}
+
+// Invalid cache entries fall back to the bundle. Invalid network responses must
+// throw so the caller can try the backup instead of reporting a live verification.
+export function selectCompatibleSnapshot(current: DrawSnapshot, candidate: DrawSnapshot): DrawSnapshot {
+  if (candidate.draws.length !== current.draws.length) throw new Error('开奖期数与当前窗口不一致');
+  assertCompatibleWindow(candidate.draws, current.draws);
+  return candidate.draws[0].period !== current.draws[0].period || Date.parse(candidate.fetchedAt) > Date.parse(current.fetchedAt)
+    ? candidate : current;
 }
 
 export async function fetchOfficialSnapshot(signal?: AbortSignal, fetcher: typeof fetch = fetch): Promise<DrawSnapshot> {
@@ -151,7 +156,12 @@ export function snapshotFreshness(snapshot: DrawSnapshot, now = Date.now()): 'fr
 }
 
 export function assertCompatibleDraws(incoming: WinningDraw[], current: WinningDraw[]) {
-  if (incoming.length !== DRAW_COUNT || Number(incoming[0].period) < Number(current[0].period)) throw new Error('官方响应早于已保存的开奖或期数不足');
+  if (incoming.length !== DRAW_COUNT) throw new Error('官方历史开奖期数不足');
+  assertCompatibleWindow(incoming, current);
+}
+
+function assertCompatibleWindow(incoming: WinningDraw[], current: WinningDraw[]) {
+  if (Number(incoming[0].period) < Number(current[0].period)) throw new Error('官方响应早于已保存的开奖');
   for (let i = 1; i < incoming.length; i++) {
     const newer = incoming[i - 1].period;
     const older = incoming[i].period;

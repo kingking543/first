@@ -26,7 +26,7 @@ test('disjoint batches cover25 front and10 back numbers even with a constant RNG
 });
 test('currentV2 research arm uses the frozen V2 selection while random matches production',()=>{
  assert.deepEqual(generate('currentV2',context,seededRandom(315)),generateV2(5,true,context.hot,seededRandom(315)).map(({front,back})=>({front,back})));
- assert.deepEqual(generate('random',context,seededRandom(315)),generateLottoSets(5,false,context.hot,seededRandom(315)).map(({front,back})=>({front,back})));
+ assert.deepEqual(generate('random',context,seededRandom(315)),generateLottoSets(5,false,seededRandom(315)).map(({front,back})=>({front,back})));
 });
 test('joint hits distinguish batch any-prize from ticket any-prize and duplicate pairs',()=>{
  const draw={period:'26123',date:'2026-10-28',front:[1,2,3,4,5],back:[1,2]};

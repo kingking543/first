@@ -1,6 +1,6 @@
 import { readFile, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
-import { generateLottoSets as updated } from '../../src/lib/lotto.ts';
+import { generateLottoSets as updated } from './baseline-v2/lotto.ts';
 import { buildHotNumbers, generateLottoSets as baseline } from './baseline-lotto.ts';
 import { calculateDrawStats } from '../../src/lib/draws.ts';
 import type { WinningDraw } from '../../src/lib/draws.ts';
@@ -23,7 +23,7 @@ for(let trial=0;trial<reps;trial++){
 }
 const result={generatedAt:new Date().toISOString(),note:'已检查过的历史数据上的工程回归，不是新的样本外或预测优势验证',targets:count,repetitions:reps,ticketsPerMethod:count*reps*5,first:draws.at(-count)!.period,last:draws.at(-1)!.period,
  metrics:METRICS.slice(0,8),methods:names.map((name,i)=>({name,mean:totals[i].map(n=>n/(count*reps)),scores:Object.fromEntries([...scores[i]].sort((a,b)=>a[0]-b[0])),hotCounts:hotCounts[i]})),
- productionCodeSha256:createHash('sha256').update(await readFile(new URL('src/lib/lotto.ts',root))).digest('hex'),
- quantifiedCodeSha256:createHash('sha256').update(await readFile(new URL('src/lib/quantified.ts',root))).digest('hex')};
+ productionCodeSha256:createHash('sha256').update(await readFile(new URL('scripts/research/baseline-v2/lotto.ts',root))).digest('hex'),
+ quantifiedCodeSha256:createHash('sha256').update(await readFile(new URL('scripts/research/baseline-v2/quantified.ts',root))).digest('hex')};
 await writeFile(new URL('reports/backtest-2026-10-28/quantified-v2-engineering-check.json',root),JSON.stringify(result,null,2)+'\n');
 console.log(result.methods.map(m=>({name:m.name,frontCoverage:m.mean[5],backCoverage:m.mean[6],distinctScores:Object.keys(m.scores).length,hotCounts:m.hotCounts})));

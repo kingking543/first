@@ -5,10 +5,22 @@
 
 import { useId, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { HelpCircle, Settings2, X, Zap } from 'lucide-react';
+import { Check, ChevronDown, HelpCircle, Settings2, X, Zap } from 'lucide-react';
 
-interface Props { isSmartMode: boolean; onToggle: () => void; }
-export default function SmartModeControl({ isSmartMode, onToggle }: Props) {
+import { MAX_EXCLUSIONS, strategyNames } from '../lib/lotto.ts';
+import type { LottoGenerator } from '../hooks/useLottoGenerator.ts';
+import type { DrawLoadStatus } from '../lib/draws.ts';
+
+interface Props {
+  generator: Pick<LottoGenerator, 'isSmartMode' | 'toggleSmartMode' | 'strategy' | 'selectStrategy' | 'blocked' | 'period' | 'candidates'>;
+  drawStatus: DrawLoadStatus;
+  onRefresh: () => void;
+}
+
+export default function SmartModeControl({ generator, drawStatus, onRefresh }: Props) {
+  const { isSmartMode, toggleSmartMode, strategy, selectStrategy, blocked, period, candidates } = generator;
+  const capped = candidates.length > MAX_EXCLUSIONS;
+  const groupName = useId();
   const [showRules, setShowRules] = useState(false);
   const rulesId = useId();
   return (
@@ -22,26 +34,75 @@ export default function SmartModeControl({ isSmartMode, onToggle }: Props) {
             <div className="flex items-center gap-1.5">
               <h3 className="font-bold text-sm sm:text-base">量化增强模式</h3>
               <button
-                aria-label="查看量化生成与评分规则"
+                aria-label="查看量化生成规则"
                 aria-expanded={showRules}
                 aria-controls={rulesId}
                 onClick={() => setShowRules(!showRules)}
-                className="text-gray-300 hover:text-blue-500 transition-colors"
+                className="text-gray-400 hover:text-blue-500 transition-colors"
               >
                 <HelpCircle className="w-4 h-4" />
               </button>
             </div>
-            <p className="text-[10px] sm:text-xs text-gray-400">五组自动分散，增加至少一注中奖机会</p>
+            <p className="mt-0.5 text-xs text-gray-500">
+              {isSmartMode ? '同批五组，前区和后区各自不重号' : '普通随机 · 每组独立生成'}
+            </p>
           </div>
         </div>
         <button
           role="switch" aria-checked={isSmartMode} aria-label="量化增强模式"
-          onClick={onToggle}
-          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus:outline-none ${isSmartMode ? 'bg-blue-600' : 'bg-gray-200'}`}
+          onClick={toggleSmartMode}
+          className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:outline-blue-600 ${isSmartMode ? 'bg-blue-600' : 'bg-gray-200'}`}
         >
           <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${isSmartMode ? 'translate-x-6' : 'translate-x-1'}`} />
         </button>
       </div>
+
+      {isSmartMode && (
+        <fieldset className="mt-4 min-w-0">
+          <legend className="sr-only">生成策略</legend>
+          <div className="grid grid-cols-2 gap-1 rounded-2xl bg-gray-100 p-1">
+            {(['balanced', 'omission'] as const).map(option => (
+              <label key={option} className="cursor-pointer">
+                <input type="radio" className="peer sr-only" name={groupName} value={option}
+                  checked={strategy === option} onChange={() => selectStrategy(option)} />
+                <span className="flex min-h-11 items-center justify-center gap-1.5 rounded-xl text-sm font-semibold text-gray-500 transition-colors hover:text-gray-800 peer-checked:bg-white peer-checked:text-blue-700 peer-checked:shadow-sm peer-focus-visible:ring-2 peer-focus-visible:ring-blue-500">
+                  {strategy === option && <Check aria-hidden="true" className="size-4" />}
+                  {strategyNames[option]}
+                </span>
+              </label>
+            ))}
+          </div>
+          {strategy === 'omission' && (
+            <div className="mt-3 px-1 text-xs leading-5 text-gray-600">
+              <p>过滤连续遗漏 10–19 期的前区号码，后区不变。</p>
+              {blocked ? (
+                <div role="status" className="mt-2 flex items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-amber-900">
+                  {drawStatus === 'syncing' ? '正在核验开奖，请稍候。' : (
+                    <>
+                      <span>开奖数据已过期或时间异常，已暂停遗漏过滤。</span>
+                      <button className="min-h-9 shrink-0 font-semibold text-blue-700" onClick={onRefresh}>重新核验</button>
+                    </>
+                  )}
+                </div>
+              ) : candidates.length ? (
+                <details key={period} className="group mt-1">
+                  <summary className="flex min-h-9 cursor-pointer list-none items-center justify-between gap-1 [&::-webkit-details-marker]:hidden">
+                    <span className="flex items-center gap-1 font-semibold text-blue-700">
+                      {capped ? `符合 ${candidates.length} 个，随机排除 ${MAX_EXCLUSIONS} 个` : `本期排除 ${candidates.length} 个号码`}
+                      <ChevronDown aria-hidden="true" className="size-4 transition-transform group-open:rotate-180" />
+                    </span>
+                    <span className="text-gray-500">截至 {period} 期</span>
+                  </summary>
+                  <div className="flex flex-wrap gap-2 pb-1 pt-1">
+                    {candidates.map(n => <span key={n} className="flex size-8 items-center justify-center rounded-full bg-blue-50 font-bold text-blue-700">{String(n).padStart(2, '0')}</span>)}
+                  </div>
+                  {capped && <p className="mt-1">以上为候选号码，生成后可查看本批实际排除号码。</p>}
+                </details>
+              ) : <p className="mt-1">截至 {period} 期，没有符合条件的号码，本期不排除。</p>}
+            </div>
+          )}
+        </fieldset>
+      )}
 
       {/* Quantitative Rules Popover */}
       <AnimatePresence>
@@ -56,36 +117,18 @@ export default function SmartModeControl({ isSmartMode, onToggle }: Props) {
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center text-blue-400">
                 <Settings2 className="w-4 h-4 mr-2" />
-                <span className="text-xs font-bold uppercase tracking-wider">生成与评分规则</span>
+                <span className="text-xs font-bold uppercase tracking-wider">生成规则</span>
               </div>
-              <button aria-label="关闭生成与评分规则" onClick={() => setShowRules(false)} className="text-gray-500">
+              <button aria-label="关闭生成规则" onClick={() => setShowRules(false)} className="text-gray-500">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="grid grid-cols-1 gap-4 text-xs">
-              <p className="text-gray-300 leading-relaxed"><span className="text-white font-semibold">生成方式：</span>同批五组的前区、后区号码各自不重复；生成一组时仍为均匀随机。跨次生成允许重复。</p>
-              <p className="text-gray-300 leading-relaxed"><span className="text-white font-semibold">评分说明：</span>号码生成后再计算以下规则符合度，形态与历史参考不参与选号，也不会按分数筛掉组合。</p>
-              <div className="flex items-start gap-3">
-                <div className="w-5 h-5 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0 font-bold text-[10px]">1</div>
-                <p className="text-gray-300 leading-relaxed"><span className="text-white font-semibold">和值形态：</span>最多30分：前区和值越接近90，得分越高，偏离时逐步降低，不锁定固定区间。</p>
-              </div>
-              <div className="flex items-start gap-3">
-                <div className="w-5 h-5 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0 font-bold text-[10px]">2</div>
-                <p className="text-gray-300 leading-relaxed"><span className="text-white font-semibold">奇偶平衡：</span>最多25分：奇偶比为3:2或2:3得25分，1:4或4:1得16分，全奇或全偶得8分。</p>
-              </div>
-              <div className="flex items-start gap-3">
-                <div className="w-5 h-5 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0 font-bold text-[10px]">3</div>
-                <p className="text-gray-300 leading-relaxed"><span className="text-white font-semibold">历史参考：</span>最多5分：参考最近50期前十高频号码，包含1–3个得5分，其余得2分，仅用于评分，不影响选号。</p>
-              </div>
-              <div className="flex items-start gap-3">
-                <div className="w-5 h-5 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0 font-bold text-[10px]">4</div>
-                <p className="text-gray-300 leading-relaxed"><span className="text-white font-semibold">连号形态：</span>最多20分：相邻连号对数不超过1对得20分，2对得12分，3对及以上得4分。</p>
-              </div>
-              <div className="flex items-start gap-3">
-                <div className="w-5 h-5 rounded-full bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0 font-bold text-[10px]">5</div>
-                <p className="text-gray-300 leading-relaxed"><span className="text-white font-semibold">组间分散：</span>最多20分：每组与其余组合的最大前区、后区重叠数，每个各扣3分，最低0分；生成一组时此项按20分计。</p>
-              </div>
-              <p className="text-gray-400 leading-relaxed">总分四舍五入为0–100分，只表示规则符合度，不是中奖概率。完全分散提高同预算五组至少一注中任意奖的概率，不提高单注或头奖概率。</p>
+            <div className="space-y-3 text-xs leading-relaxed text-gray-300">
+              <p>开启量化后，生成五组时前区和后区各自不重号。不同批次之间允许重复。</p>
+              <p><strong className="text-white">均衡分散</strong>从全部号码中随机抽取。</p>
+              <p><strong className="text-white">遗漏过滤</strong>参考最近 50 期，排除连续遗漏 10–19 期的前区号码。超过 10 个时，每批随机排除其中 10 个。后区不受影响。</p>
+              <p>关闭量化后，各组独立随机生成。</p>
+              <p className="text-gray-400">过滤可能排除开奖号码，尚无证据表明能提高中奖率。</p>
             </div>
           </motion.div>
         )}

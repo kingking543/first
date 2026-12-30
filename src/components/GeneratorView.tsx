@@ -19,8 +19,8 @@ interface Props {
 export default function GeneratorView({ generator, copiedId, draws, drawStatus, onRefresh, onCopy, onCopyAll }: Props) {
   return (
     <>
-      <SmartModeControl isSmartMode={generator.isSmartMode} onToggle={generator.toggleSmartMode} />
-      <NumberResults currentSets={generator.currentSets} isGenerating={generator.isGenerating} copiedId={copiedId} onGenerate={generator.generateSets} onCopy={onCopy} onCopyAll={onCopyAll} />
+      <SmartModeControl generator={generator} drawStatus={drawStatus} onRefresh={onRefresh} />
+      <NumberResults blocked={generator.blocked} currentSets={generator.currentSets} isGenerating={generator.isGenerating} copiedId={copiedId} onGenerate={generator.generateSets} onCopy={onCopy} onCopyAll={onCopyAll} />
       <GenerationHistory history={generator.history} copiedId={copiedId} onCopy={onCopy} onClear={generator.clearHistory} />
       <RecentDraws draws={draws} drawStatus={drawStatus} onRefresh={onRefresh} />
     </>

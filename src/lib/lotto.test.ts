@@ -1,44 +1,24 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { appendGeneratedHistory, buildHotNumbers, formatLottoSet, generateLottoSets, parseGeneratedHistory, scoreRuleConformity } from './lotto.ts';
+import { appendGeneratedHistory, formatLottoSet, generateLottoSets, parseGeneratedHistory } from './lotto.ts';
 import type { LottoSet } from './lotto.ts';
 
 const saved: LottoSet = { id: 'saved', front: [5, 12, 18, 24, 31], back: [4, 9], timestamp: 1700000000000, isSmart: true, score: 100 };
-const hot = new Set([5, 12, 18, 24, 31, 2, 8, 15, 22, 33]);
-
-test('rule conformity grades shape, weak history reference and final batch overlap', () => {
-  const set={front:[5,12,18,24,31],back:[4,9]};
-  assert.equal(scoreRuleConformity(set,new Set([5,12])),100);
-  assert.equal(scoreRuleConformity(set,hot),97);
-  assert.equal(scoreRuleConformity(set,new Set([5,12]),[{...set}]),80);
-  assert.equal(scoreRuleConformity({front:[1,2,3,4,5],back:[1,2]},new Set()),51);
-});
-
-test('builds a reusable top-ten hot-number lookup', () => {
-  const numbers = buildHotNumbers(Array.from({ length: 35 }, (_, i) => ({ number: i + 1, freq: i + 1 === 24 ? 100 : i + 1 })));
-  assert.equal(numbers.size, 10);
-  assert.equal(numbers.has(24), true);
-  assert.equal(numbers.has(35), true);
-  assert.equal(numbers.has(1), false);
-});
-
 test('generates unique sorted in-range zones even for a constant random source', () => {
-  const sets = generateLottoSets(1, false, hot, () => 0);
+  const sets = generateLottoSets(1, false, () => 0);
   assert.equal(sets.length, 1);
   assert.deepEqual(sets[0].front, [1, 2, 3, 4, 5]);
   assert.deepEqual(sets[0].back, [1, 2]);
   assert.equal(sets[0].isSmart, false);
 });
 
-test('generates five jointly selected valid records with versioned conformity scores', () => {
+test('generates five jointly selected valid records without scores', () => {
   let seed = 42;
   const random = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
-  const sets = generateLottoSets(5, true, hot, random);
+  const sets = generateLottoSets(5, true, random);
   assert.equal(sets.length, 5);
   assert.equal(new Set(sets.map(s => s.id)).size, 5);
   for (const set of sets) {
-    assert.equal(set.score, scoreRuleConformity(set,hot,sets.filter(other=>other!==set)));
-    assert.equal(set.scoreVersion,2);
     assert.equal(set.isSmart, true);
     assert.equal(set.front.length, 5);
     assert.equal(new Set(set.front).size, 5);
@@ -49,7 +29,7 @@ test('generates five jointly selected valid records with versioned conformity sc
 });
 
 test('rejects unsupported generation counts', () => {
-  for (const count of [0, -1, 1.5, 51]) assert.throws(() => generateLottoSets(count, false, hot));
+  for (const count of [0, -1, 1.5, 51]) assert.throws(() => generateLottoSets(count, false));
 });
 
 test('loads existing lotto_history records without changing valid data', () => {
@@ -80,7 +60,7 @@ test('generation remains available when randomUUID is absent in an older or non-
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, 'crypto');
   Object.defineProperty(globalThis, 'crypto', { configurable: true, value: undefined });
   try {
-    const sets = generateLottoSets(1, false, hot, () => 0);
+    const sets = generateLottoSets(1, false, () => 0);
     assert.equal(sets.length, 1);
     assert.ok(sets[0].id.length > 0);
   } finally {
@@ -90,9 +70,27 @@ test('generation remains available when randomUUID is absent in an older or non-
 });
 
 
-test('new and legacy scores retain their original version across history reload',()=>{
+test('historical v1 and v2 records retain their original scores across reload',()=>{
   const current={...saved,id:'new',score:87,scoreVersion:2 as const};
   assert.deepEqual(parseGeneratedHistory(JSON.stringify([current,saved])),[current,saved]);
   const unknown=parseGeneratedHistory(JSON.stringify([{...saved,scoreVersion:999}]));
   assert.equal(unknown.length,1);assert.equal(unknown[0].scoreVersion,undefined);assert.equal(unknown[0].score,100);
+});
+
+test('new random and balanced records have no score fields, including after saving', () => {
+  for (const smart of [true, false]) for (const count of [1, 5, 7]) {
+    const sets = generateLottoSets(count, smart);
+    for (const record of [...sets, ...parseGeneratedHistory(JSON.stringify(sets))]) {
+      assert.ok(!('score' in record));
+      assert.ok(!('scoreVersion' in record));
+    }
+  }
+});
+
+test('old scored records and new unscored records round-trip together', () => {
+  const old = { ...saved, scoreVersion: 2, strategy: 'balanced' };
+  const [fresh] = generateLottoSets(1, true);
+  const history = parseGeneratedHistory(JSON.stringify([fresh, old]));
+  assert.deepEqual(history, [fresh, old]);
+  assert.ok(!('score' in history[0]));
 });

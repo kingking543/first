@@ -1,4 +1,4 @@
-import { DRAW_COUNT, assertCompatibleDraws, fetchPublishedSnapshot, parseSnapshot, selectSnapshot } from './draws.ts';
+import { DRAW_COUNT, fetchPublishedSnapshot, parseSnapshot, selectCompatibleSnapshot } from './draws.ts';
 import type { DrawSnapshot } from './draws.ts';
 
 const LIVE_SNAPSHOT = 'https://first-wine-iota.vercel.app/data/official-draws.json';
@@ -13,8 +13,7 @@ export function publishedSnapshotUrl(baseURI: string, version = Date.now()): str
 }
 function accept(current: DrawSnapshot, incoming: DrawSnapshot): DrawSnapshot {
   if (incoming.draws.length !== DRAW_COUNT) throw new Error('线上期数不足');
-  assertCompatibleDraws(incoming.draws, current.draws);
-  return selectSnapshot(current, JSON.stringify(incoming));
+  return selectCompatibleSnapshot(current, incoming);
 }
 export async function syncPublishedSnapshot(current: DrawSnapshot, baseURI: string, signal?: AbortSignal, fetcher: typeof fetch = fetch): Promise<{ snapshot: DrawSnapshot; verification: 'official' | 'snapshot' }> {
   signal?.throwIfAborted();

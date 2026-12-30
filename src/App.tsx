@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { lazy, Suspense, useCallback, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import AppHeader from './components/AppHeader.tsx';
 import DrawSource from './components/DrawSource.tsx';
@@ -12,8 +12,7 @@ import StatisticsBoundary from './components/StatisticsBoundary.tsx';
 import { useOfficialDraws } from './hooks/useOfficialDraws.ts';
 import { useLottoGenerator } from './hooks/useLottoGenerator.ts';
 import { useClipboard } from './hooks/useClipboard.ts';
-import { calculateDrawStats } from './lib/draws.ts';
-import { buildHotNumbers, formatLottoSet } from './lib/lotto.ts';
+import { formatLottoSet } from './lib/lotto.ts';
 import type { AppView } from './components/AppHeader.tsx';
 import type { AnalysisWindow } from './lib/statistics.ts';
 import type { LottoSet } from './lib/lotto.ts';
@@ -24,9 +23,7 @@ export default function App() {
   const [view, setView] = useState<AppView>('generator');
   const [analysisWindow, setAnalysisWindow] = useState<AnalysisWindow>(50);
   const { snapshot, status, refresh, freshness } = useOfficialDraws();
-  const stats = useMemo(() => calculateDrawStats(snapshot.draws), [snapshot.draws]);
-  const hotNumbers = useMemo(() => buildHotNumbers(stats.frontData), [stats.frontData]);
-  const generator = useLottoGenerator(hotNumbers);
+  const generator = useLottoGenerator(snapshot, status, freshness);
   const { copiedId, error: copyError, copy } = useClipboard();
   const onCopy = useCallback((set: LottoSet) => {
     void copy(set.id, formatLottoSet(set));

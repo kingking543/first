@@ -111,3 +111,37 @@ test('back-zone omission measures newest-first distance and caps unseen numbers 
   assert.equal(stats.backData.find(row=>row.number===8)?.overdue,1);
   assert.equal(stats.backData.find(row=>row.number===3)?.overdue,2);
 });
+
+test('a newer cache must contain consecutive periods even beyond the bundled window', () => {
+  const bundled = parseSnapshot(JSON.parse(readFileSync(new URL('../data/official-draws.json', import.meta.url), 'utf8')));
+  const cache = structuredClone(bundled);
+  const latest = bundled.draws[0];
+  const next = new Date(latest.date);
+  next.setUTCDate(next.getUTCDate() + 2);
+  const nextYear = next.getUTCFullYear() !== new Date(latest.date).getUTCFullYear();
+  const period = nextYear ? next.toISOString().slice(2, 4) + '001' : String(Number(latest.period) + 1);
+  cache.draws.pop();
+  cache.draws.unshift({ ...latest, period, date: next.toISOString().slice(0, 10) });
+  cache.fetchedAt = next.toISOString();
+  assert.deepEqual(selectSnapshot(bundled, JSON.stringify(cache)), cache);
+  cache.draws[0].period = String(Number(period) + 1);
+  assert.ok(selectSnapshot(bundled, JSON.stringify(cache)) === bundled);
+});
+
+test('a later verification time cannot override conflicting balls or dates in the cache', () => {
+  const bundled = parseSnapshot(JSON.parse(readFileSync(new URL('../data/official-draws.json', import.meta.url), 'utf8')));
+  const cache = structuredClone(bundled);
+  cache.fetchedAt = new Date(Date.parse(bundled.fetchedAt) + 60000).toISOString();
+  assert.deepEqual(selectSnapshot(bundled, JSON.stringify(cache)), cache);
+  const latest = bundled.draws[0];
+  const changed = new Date(latest.date);
+  changed.setUTCDate(changed.getUTCDate() + 1);
+  for (const patch of [
+    { front: latest.front[0] === 1 ? [2, 3, 4, 5, 6] : [1, 2, 3, 4, 5] },
+    { back: latest.back[0] === 1 ? [2, 3] : [1, 2] },
+    { date: changed.toISOString().slice(0, 10) },
+  ]) {
+    cache.draws[0] = { ...latest, ...patch };
+    assert.ok(selectSnapshot(bundled, JSON.stringify(cache)) === bundled);
+  }
+});
