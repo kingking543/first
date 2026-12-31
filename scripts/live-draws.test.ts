@@ -5,7 +5,21 @@ import {refreshOfficialSnapshot, officialDrawResponse} from '../server/official-
 import {parseSnapshot, OFFICIAL_HISTORY_URL} from '../src/lib/draws.ts';
 import {FUJIAN_HISTORY_URL} from './fetch-draws.ts';
 const base=parseSnapshot(JSON.parse(readFileSync(new URL('../src/data/official-draws.json',import.meta.url),'utf8')));
-const newer={...structuredClone(base),draws:[{...structuredClone(base.draws[0]),period:String(Number(base.draws[0].period)+1),date:new Date(Date.parse(base.draws[0].date)+2*86400000).toISOString().slice(0,10)},...base.draws.slice(0,49)]};
+// CI refreshes the bundled data before testing, including at year-end.
+function nextFixture(latest: typeof base.draws[number]) {
+  const date = new Date(Date.parse(latest.date) + 2 * 86400000).toISOString().slice(0, 10);
+  const year = date.slice(2, 4);
+  const period = year === latest.period.slice(0, 2) ? String(Number(latest.period) + 1).padStart(5, '0') : year + '001';
+  return { ...structuredClone(latest), date, period };
+}
+const newer = { ...base, draws: [nextFixture(base.draws[0]), ...base.draws.slice(0, 49)] };
+
+test('the next fixture starts at 001 when the draw date crosses a year boundary', () => {
+  const draw = nextFixture({ ...base.draws[0], date: '2026-12-30', period: '26150' });
+  assert.equal(draw.date, '2027-01-01');
+  assert.equal(draw.period, '27001');
+});
+
 const rows=(snapshot:typeof base)=>snapshot.draws.map(d=>({verify:'1',lotteryGameNum:'85',lotteryDrawNum:d.period,lotteryDrawTime:d.date,lotteryDrawResult:[...d.front,...d.back].join(' ')}));
 const reply=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status});
 const stub=(central:typeof base|null,fujian:typeof base|null,published=base):typeof fetch=>async url=>{
