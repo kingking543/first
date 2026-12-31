@@ -44,7 +44,9 @@ export default function SmartModeControl({ generator, drawStatus, onRefresh }: P
               </button>
             </div>
             <p className="mt-0.5 text-xs text-gray-500">
-              {isSmartMode ? '同批五组，前区和后区各自不重号' : '普通随机 · 每组独立生成'}
+              {!isSmartMode ? '普通随机 · 每组独立生成' : strategy === 'balanced'
+                ? '五组不重号，十组联合编排'
+                : '每次生成五组，十组请选均衡分散'}
             </p>
           </div>
         </div>
@@ -125,8 +127,8 @@ export default function SmartModeControl({ generator, drawStatus, onRefresh }: P
             </div>
             <div className="space-y-3 text-xs leading-relaxed text-gray-300">
               <p>开启量化后，生成五组时前区和后区各自不重号。不同批次之间允许重复。</p>
-              <p><strong className="text-white">均衡分散</strong>从全部号码中随机抽取。</p>
-              <p><strong className="text-white">遗漏过滤</strong>参考最近 50 期，排除连续遗漏 10–19 期的前区号码。超过 10 个时，每批随机排除其中 10 个。后区不受影响。</p>
+              <p><strong className="text-white">均衡分散</strong>从全部号码中随机抽取。一次生成十组时，联合编排前区 35 个和后区 12 个号码，任意两组按区合计最多重复一个号码。分两次生成五组时，两批互相独立。</p>
+              <p><strong className="text-white">遗漏过滤</strong>每次生成五组。参考最近 50 期，排除连续遗漏 10–19 期的前区号码。超过 10 个时，每批随机排除其中 10 个。后区不受影响。</p>
               <p>关闭量化后，各组独立随机生成。</p>
               <p className="text-gray-400">过滤可能排除开奖号码，尚无证据表明能提高中奖率。</p>
             </div>

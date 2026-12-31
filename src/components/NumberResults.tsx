@@ -4,20 +4,33 @@
  */
 
 import { motion, AnimatePresence } from 'motion/react';
-import { Check, Copy, RefreshCw, Sparkles } from 'lucide-react';
+import { Check, Copy, Sparkles } from 'lucide-react';
 import { strategyNames } from '../lib/lotto.ts';
 import type { LottoSet } from '../lib/lotto.ts';
 
-interface Props { blocked: boolean; currentSets: LottoSet[]; isGenerating: boolean; copiedId: string | null; onGenerate: (count: number) => void; onCopy: (set: LottoSet) => void; onCopyAll: () => void; }
-export default function NumberResults({ blocked, currentSets, isGenerating, copiedId, onGenerate, onCopy, onCopyAll }: Props) {
+interface Props {
+  blocked: boolean;
+  allowTen: boolean;
+  currentSets: LottoSet[];
+  isGenerating: boolean;
+  copiedId: string | null;
+  onGenerate: (count: number) => void;
+  onCopy: (set: LottoSet) => void;
+  onCopyAll: () => void;
+}
+export default function NumberResults({ blocked, allowTen, currentSets, isGenerating, copiedId, onGenerate, onCopy, onCopyAll }: Props) {
   const batch = currentSets[0];
+  const rowDelay = currentSets.length === 10 ? 0.035 : 0.1;
   return (
-    <div className="bg-white rounded-[2.5rem] shadow-sm border border-gray-100 px-3 py-6 min-[410px]:px-6 sm:p-10 text-center relative overflow-hidden">
+    <div className="bg-white rounded-[2.5rem] shadow-sm border border-gray-100 px-3 py-6 min-[410px]:px-6 sm:py-10 md:px-10 text-center relative overflow-hidden">
       <div className="absolute top-0 left-0 w-full h-1.5 bg-gradient-to-r from-blue-500 to-red-500"></div>
 
       {batch?.strategy && (
         <div className="mb-5 text-xs leading-5 text-gray-500">
           <span className="font-semibold text-gray-700">本批 · {strategyNames[batch.strategy]}</span>
+          {currentSets.length === 10 && batch.strategy === 'balanced' && (
+            <p>十组联合编排，任意两组按区合计最多重复一个号码。</p>
+          )}
           {batch.sourcePeriod && <span> · 截至 {batch.sourcePeriod} 期</span>}
           {batch.excludedFront && (
             <p>{batch.excludedFront.length ? `本批排除 ${batch.excludedFront.map(n => String(n).padStart(2, '0')).join(' ')}` : '本批未排除号码'}</p>
@@ -33,7 +46,7 @@ export default function NumberResults({ blocked, currentSets, isGenerating, copi
                 key={set.id}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: setIdx * 0.1 }}
+                transition={{ delay: setIdx * rowDelay }}
               >
                 <div className="flex flex-wrap justify-center gap-1 min-[375px]:gap-1.5 sm:gap-4">
                   <div className="flex gap-1 min-[375px]:gap-1.5 sm:gap-3">
@@ -42,7 +55,7 @@ export default function NumberResults({ blocked, currentSets, isGenerating, copi
                         key={`front-${set.id}-${i}`}
                         initial={{ scale: 0, rotate: -180 }}
                         animate={{ scale: 1, rotate: 0 }}
-                        transition={{ delay: (setIdx * 0.1) + (i * 0.05), type: 'spring', stiffness: 260, damping: 20 }}
+                        transition={{ delay: (setIdx * rowDelay) + (i * 0.05), type: 'spring', stiffness: 260, damping: 20 }}
                         className="size-8 min-[375px]:size-9 sm:size-14 rounded-full bg-blue-50 border-2 border-blue-200 flex items-center justify-center text-sm sm:text-xl font-bold text-blue-700 shadow-sm"
                       >
                         {num < 10 ? `0${num}` : num}
@@ -56,7 +69,7 @@ export default function NumberResults({ blocked, currentSets, isGenerating, copi
                         key={`back-${set.id}-${i}`}
                         initial={{ scale: 0, rotate: 180 }}
                         animate={{ scale: 1, rotate: 0 }}
-                        transition={{ delay: (setIdx * 0.1) + (i + 5) * 0.05, type: 'spring', stiffness: 260, damping: 20 }}
+                        transition={{ delay: (setIdx * rowDelay) + (i + 5) * 0.05, type: 'spring', stiffness: 260, damping: 20 }}
                         className="size-8 min-[375px]:size-9 sm:size-14 rounded-full bg-red-50 border-2 border-red-200 flex items-center justify-center text-sm sm:text-xl font-bold text-red-700 shadow-sm"
                       >
                         {num < 10 ? `0${num}` : num}
@@ -80,25 +93,25 @@ export default function NumberResults({ blocked, currentSets, isGenerating, copi
         </AnimatePresence>
       </div>
 
-      <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-        <div className="flex w-full sm:w-auto gap-3">
-          <button
-            onClick={() => onGenerate(1)}
-            disabled={isGenerating || blocked}
-            className="flex-1 sm:flex-none group relative whitespace-nowrap px-3 py-4 sm:px-6 bg-[#1A1A1A] text-white rounded-2xl font-bold text-sm sm:text-base shadow-xl shadow-black/10 hover:shadow-black/20 transition-all active:scale-95 disabled:opacity-70 disabled:pointer-events-none flex items-center justify-center"
-          >
-            <RefreshCw className={`w-4 h-4 mr-2 ${isGenerating ? 'animate-spin' : 'group-hover:rotate-180 transition-transform duration-500'}`} />
-            生成一组
-          </button>
-
+      <div className="flex flex-col sm:flex-row sm:flex-wrap items-center justify-center gap-3">
+        <div className="flex w-full sm:w-auto gap-2 sm:gap-3">
           <button
             onClick={() => onGenerate(5)}
             disabled={isGenerating || blocked}
-            className="flex-1 sm:flex-none group relative whitespace-nowrap px-3 py-4 sm:px-6 bg-blue-600 text-white rounded-2xl font-bold text-sm sm:text-base shadow-xl shadow-blue-200 hover:bg-blue-700 transition-all active:scale-95 disabled:opacity-70 disabled:pointer-events-none flex items-center justify-center"
+            className="flex-1 sm:flex-none whitespace-nowrap px-3 py-4 sm:px-6 bg-blue-600 text-white rounded-2xl font-bold text-sm sm:text-base shadow-lg shadow-blue-200 hover:bg-blue-700 transition-all active:scale-95 disabled:opacity-70 disabled:pointer-events-none flex items-center justify-center"
           >
             <Sparkles className="w-4 h-4 mr-2" />
             生成五组
           </button>
+          {allowTen && (
+            <button
+              onClick={() => onGenerate(10)}
+              disabled={isGenerating || blocked}
+              className="flex-1 sm:flex-none whitespace-nowrap px-3 py-4 sm:px-6 bg-blue-50 text-blue-700 rounded-2xl font-bold text-sm sm:text-base hover:bg-blue-100 transition-all active:scale-95 disabled:opacity-70 disabled:pointer-events-none"
+            >
+              生成十组
+            </button>
+          )}
         </div>
 
         {currentSets.length > 0 && (
