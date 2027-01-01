@@ -45,7 +45,7 @@ export function generateLottoSets(count: number, smart: boolean, random = Math.r
   if (!Number.isInteger(count) || count < 1 || count > HISTORY_LIMIT) throw new RangeError('Generate between 1 and 50 sets');
   const omission = smart ? filter : undefined;
   const candidates = omission?.candidates ?? [];
-  if (omission && (count > 5 || !validZone(candidates, candidates.length, 35))) {
+  if (omission && ((count > 5 && count !== 10) || !validZone(candidates, candidates.length, 35))) {
     throw new RangeError('Invalid omission filter or batch size');
   }
   const excludedFront = candidates.length > MAX_EXCLUSIONS

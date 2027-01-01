@@ -1,44 +1,28 @@
 import { sampleNumbers, sampleNumbersInOrder, unitRandom } from './number-sampling.ts';
+import { tenSetLayout } from './ten-set-layouts.ts';
 import type { LottoSet } from './lotto.ts';
 type Numbers = Pick<LottoSet, 'front' | 'back'>;
 const overlap = (left: number[], right: number[]) => left.filter(number => right.includes(number)).length;
 const key = (set: Numbers) => set.front.join(',') + '|' + set.back.join(',');
 
-// One-based positions, not fixed numbers. The same two permutations apply to
-// every row so all pairwise and higher-order intersections stay intact.
-const tenSetLayout = [
-  { front: [16, 17, 18, 19, 20], back: [1, 2] },
-  { front: [21, 22, 23, 24, 25], back: [3, 4] },
-  { front: [1, 2, 3, 4, 5], back: [5, 6] },
-  { front: [6, 26, 27, 28, 29], back: [5, 7] },
-  { front: [6, 7, 8, 9, 30], back: [6, 8] },
-  { front: [1, 10, 11, 12, 13], back: [7, 8] },
-  { front: [2, 10, 14, 31, 32], back: [9, 10] },
-  { front: [3, 7, 11, 15, 33], back: [9, 11] },
-  { front: [4, 8, 12, 15, 34], back: [10, 12] },
-  { front: [5, 9, 13, 14, 35], back: [11, 12] },
-] as const;
-
-function arrangeTen(random: () => number): Numbers[] {
-  const front = sampleNumbersInOrder(35, 35, random);
-  const back = sampleNumbersInOrder(12, 12, random);
-  return tenSetLayout.map(row => ({
-    front: row.front.map(n => front[n - 1]).sort((a, b) => a - b),
-    back: row.back.map(n => back[n - 1]).sort((a, b) => a - b),
-  }));
-}
-
 export function selectQuantified(count: number, random: () => number, excludedFront: readonly number[] = []): Numbers[] {
-  if (excludedFront.length && count > 5) throw new RangeError('Omission filtering supports up to five sets');
-  if (count === 10) return arrangeTen(random);
-  // Up to six tickets fit both pools without sharing any number within a zone.
-  if (count <= 6) {
+  if (excludedFront.length && count > 5 && count !== 10) throw new RangeError('Unsupported filtered batch size');
+  if (count <= 6 || count === 10) {
     const pool = excludedFront.length
       ? Array.from({ length: 35 }, (_, i) => i + 1).filter(n => !excludedFront.includes(n))
       : null;
-    const indices = sampleNumbersInOrder(count * 5, pool?.length ?? 35, random);
+    const size = pool?.length ?? 35;
+    const layout = count === 10 ? tenSetLayout(size) : null;
+    const indices = sampleNumbersInOrder(layout ? size : count * 5, size, random);
     const front = pool ? indices.map(i => pool[i - 1]) : indices;
-    const back = sampleNumbersInOrder(count * 2, 12, random);
+    const back = sampleNumbersInOrder(layout ? 12 : count * 2, 12, random);
+    if (layout) {
+      // All ten rows share the same two permutations to preserve intersections.
+      return layout.front.map((row, i) => ({
+        front: row.map(n => front[n - 1]).sort((a, b) => a - b),
+        back: layout.back[i].map(n => back[n - 1]).sort((a, b) => a - b),
+      }));
+    }
     // Partition the random order first; sorting the whole pool would bias early tickets.
     return Array.from({ length: count }, (_, i) => ({
       front: front.slice(i * 5, i * 5 + 5).sort((a, b) => a - b),

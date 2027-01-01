@@ -10,7 +10,6 @@ import type { LottoSet } from '../lib/lotto.ts';
 
 interface Props {
   blocked: boolean;
-  allowTen: boolean;
   currentSets: LottoSet[];
   isGenerating: boolean;
   copiedId: string | null;
@@ -18,7 +17,7 @@ interface Props {
   onCopy: (set: LottoSet) => void;
   onCopyAll: () => void;
 }
-export default function NumberResults({ blocked, allowTen, currentSets, isGenerating, copiedId, onGenerate, onCopy, onCopyAll }: Props) {
+export default function NumberResults({ blocked, currentSets, isGenerating, copiedId, onGenerate, onCopy, onCopyAll }: Props) {
   const batch = currentSets[0];
   const rowDelay = currentSets.length === 10 ? 0.035 : 0.1;
   return (
@@ -28,10 +27,10 @@ export default function NumberResults({ blocked, allowTen, currentSets, isGenera
       {batch?.strategy && (
         <div className="mb-5 text-xs leading-5 text-gray-500">
           <span className="font-semibold text-gray-700">本批 · {strategyNames[batch.strategy]}</span>
-          {currentSets.length === 10 && batch.strategy === 'balanced' && (
+          {batch.sourcePeriod && <span> · 截至 {batch.sourcePeriod} 期</span>}
+          {currentSets.length === 10 && batch.isSmart && (
             <p>十组联合编排，任意两组按区合计最多重复一个号码。</p>
           )}
-          {batch.sourcePeriod && <span> · 截至 {batch.sourcePeriod} 期</span>}
           {batch.excludedFront && (
             <p>{batch.excludedFront.length ? `本批排除 ${batch.excludedFront.map(n => String(n).padStart(2, '0')).join(' ')}` : '本批未排除号码'}</p>
           )}
@@ -103,15 +102,13 @@ export default function NumberResults({ blocked, allowTen, currentSets, isGenera
             <Sparkles className="w-4 h-4 mr-2" />
             生成五组
           </button>
-          {allowTen && (
-            <button
-              onClick={() => onGenerate(10)}
-              disabled={isGenerating || blocked}
-              className="flex-1 sm:flex-none whitespace-nowrap px-3 py-4 sm:px-6 bg-blue-50 text-blue-700 rounded-2xl font-bold text-sm sm:text-base hover:bg-blue-100 transition-all active:scale-95 disabled:opacity-70 disabled:pointer-events-none"
-            >
-              生成十组
-            </button>
-          )}
+          <button
+            onClick={() => onGenerate(10)}
+            disabled={isGenerating || blocked}
+            className="flex-1 sm:flex-none whitespace-nowrap px-3 py-4 sm:px-6 bg-blue-50 text-blue-700 rounded-2xl font-bold text-sm sm:text-base hover:bg-blue-100 transition-all active:scale-95 disabled:opacity-70 disabled:pointer-events-none"
+          >
+            生成十组
+          </button>
         </div>
 
         {currentSets.length > 0 && (

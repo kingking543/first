@@ -38,8 +38,7 @@ test('ten balanced sets permute each full pool once and preserve the layout', ()
   }
 });
 
-test('ten balanced sets cover exactly 12,046,296 out of 21,425,712 draws', () => {
-  const sets = generateLottoSets(10, true, randomFor(42));
+function countWinningDraws(sets: ReturnType<typeof generateLottoSets>) {
   // Each bit denotes one ticket. Count winning back draws for every subset
   // of tickets having exactly two front hits, if none has three or more.
   const backWins = Array.from({ length: 1 << 10 }, (_, mask) => {
@@ -63,12 +62,60 @@ test('ten balanced sets cover exactly 12,046,296 out of 21,425,712 draws', () =>
     }
   }
   visit(1, 5, 0, 0, 0);
-  assert.equal(wins, 12_046_296);
+  return wins;
+}
+
+test('ten balanced sets cover exactly 12,046,296 out of 21,425,712 draws', () => {
+  assert.equal(countWinningDraws(generateLottoSets(10, true, randomFor(42))), 12_046_296);
 });
 
-test('ten sets never override the selected random or omission strategy', () => {
+test('ten filtered sets preserve the measured coverage for every allowed pool size', () => {
+  // Indexed by number of exclusions. Draws still use all 35 front numbers.
+  const coverage = [12_046_296, 12_016_112, 11_984_423, 11_953_397, 11_923_328, 11_894_028,
+    11_854_908, 11_814_116, 11_776_532, 11_737_268, 11_700_962];
+  for (const [count, expected] of coverage.entries()) {
+    const candidates = sampleNumbersInOrder(count, 35, randomFor(count));
+    const filter = { period: '26149', candidates };
+    const sets = generateLottoSets(10, true, randomFor(42), filter);
+    assert.equal(sets.length, 10);
+    assert.equal(countWinningDraws(sets), expected, 'excluded ' + count);
+    assert.deepEqual(parseGeneratedHistory(JSON.stringify(sets)), sets);
+    assert.equal(new Set(sets.flatMap(s => s.front)).size, 35 - count);
+    assert.equal(new Set(sets.flatMap(s => s.back)).size, 12);
+    for (const [i, s] of sets.entries()) {
+      assert.equal(s.strategy, 'omission');
+      assert.equal(s.sourcePeriod, filter.period);
+      assert.deepEqual(s.excludedFront, candidates);
+      assert.ok(s.front.every(n => !candidates.includes(n)));
+      for (const t of sets.slice(0, i)) {
+        const shared = s.front.filter(n => t.front.includes(n)).length + s.back.filter(n => t.back.includes(n)).length;
+        assert.ok(shared <= 1);
+      }
+    }
+  }
+});
+
+test('ten sets share one capped exclusion list and resample it for a new batch', () => {
+  const candidates = Array.from({ length: 14 }, (_, i) => 2 * i + 1);
+  const lists = new Set<string>();
+  for (let seed = 1; seed <= 10; seed++) {
+    const sets = generateLottoSets(10, true, randomFor(seed), { period: '26149', candidates });
+    const absent = candidates.filter(n => !sets.some(s => s.front.includes(n)));
+    assert.equal(absent.length, 10);
+    for (const s of sets) assert.deepEqual(s.excludedFront, absent);
+    lists.add(absent.join());
+  }
+  assert.ok(lists.size > 1);
+});
+
+test('invalid omission inputs are rejected and random mode ignores filters', () => {
   const filter = { period: '26149', candidates: [1] };
-  assert.throws(() => generateLottoSets(10, true, Math.random, filter), RangeError);
+  for (const count of [6, 9, 11]) {
+    assert.throws(() => generateLottoSets(count, true, Math.random, filter), RangeError);
+  }
+  for (const candidates of [[1, 1], [0], [36]]) {
+    assert.throws(() => generateLottoSets(10, true, Math.random, { ...filter, candidates }), RangeError);
+  }
   const sets = generateLottoSets(10, false, () => 0, filter);
   assert.equal(sets.length, 10);
   assert.ok(sets.every(s => s.strategy === 'random' && s.front.join() === '1,2,3,4,5' && s.back.join() === '1,2'));

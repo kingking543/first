@@ -22,7 +22,6 @@ export default function GeneratorView({ generator, copiedId, draws, drawStatus, 
       <SmartModeControl generator={generator} drawStatus={drawStatus} onRefresh={onRefresh} />
       <NumberResults
         blocked={generator.blocked}
-        allowTen={!generator.isSmartMode || generator.strategy === 'balanced'}
         currentSets={generator.currentSets}
         isGenerating={generator.isGenerating}
         copiedId={copiedId}
